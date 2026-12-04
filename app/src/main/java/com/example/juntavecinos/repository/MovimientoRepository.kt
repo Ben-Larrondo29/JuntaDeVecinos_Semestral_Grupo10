@@ -1,7 +1,7 @@
 package com.example.juntavecinos.repository
 
 import com.example.juntavecinos.model.Movimiento
-import com.example.juntavecinos.model.MovimientoDao
+import com.example.juntavecinos.dao.MovimientoDao
 import kotlinx.coroutines.flow.Flow
 
 class MovimientoRepository(private val movimientoDao: MovimientoDao) {

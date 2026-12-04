@@ -1,7 +1,7 @@
 package com.example.juntavecinos.repository
 
 import com.example.juntavecinos.model.Vecino
-import com.example.juntavecinos.model.VecinoDao
+import com.example.juntavecinos.dao.VecinoDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 

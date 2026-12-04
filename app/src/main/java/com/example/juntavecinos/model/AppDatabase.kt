@@ -4,6 +4,11 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.example.juntavecinos.dao.AdminDao
+import com.example.juntavecinos.dao.AvisoDao
+import com.example.juntavecinos.dao.MovimientoDao
+import com.example.juntavecinos.dao.ReservaDao
+import com.example.juntavecinos.dao.VecinoDao
 
 @Database(
     entities = [

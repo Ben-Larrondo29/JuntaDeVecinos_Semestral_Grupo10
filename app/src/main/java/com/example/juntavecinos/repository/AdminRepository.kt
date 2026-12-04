@@ -1,7 +1,7 @@
 package com.example.juntavecinos.repository
 
 import com.example.juntavecinos.model.Administrador
-import com.example.juntavecinos.model.AdminDao
+import com.example.juntavecinos.dao.AdminDao
 import kotlinx.coroutines.flow.Flow
 
 class AdminRepository(private val administradorDao: AdminDao) {

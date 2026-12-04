@@ -1,6 +1,7 @@
-package com.example.juntavecinos.model
+package com.example.juntavecinos.dao
 
 import androidx.room.*
+import com.example.juntavecinos.model.Reserva
 import kotlinx.coroutines.flow.Flow
 
 @Dao

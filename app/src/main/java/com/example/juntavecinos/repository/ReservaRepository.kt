@@ -1,7 +1,7 @@
 package com.example.juntavecinos.repository
 
 import com.example.juntavecinos.model.Reserva
-import com.example.juntavecinos.model.ReservaDao
+import com.example.juntavecinos.dao.ReservaDao
 import kotlinx.coroutines.flow.Flow
 
 class ReservaRepository(private val reservaDao: ReservaDao) {
