@@ -21,7 +21,7 @@ import com.example.juntavecinos.ui.theme.TopBarColor
 import com.example.juntavecinos.util.Validaciones
 import com.example.juntavecinos.viewmodel.AvisoViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CrearAvisoScreen(
     navController: NavController,
@@ -91,9 +91,10 @@ fun CrearAvisoScreen(
                 color = MoradoOscuro
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 categorias.forEach { item ->
                     FilterChip(
@@ -116,7 +117,7 @@ fun CrearAvisoScreen(
                 },
                 label = { Text("Título del aviso *") },
                 isError = errorTitulo != null,
-                supportingText = { errorTitulo?.let { Text(it) } },
+                supportingText = errorTitulo?.let { { Text(it) } },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -139,7 +140,7 @@ fun CrearAvisoScreen(
                         }
                     },
                     isError = errorFecha != null,
-                    supportingText = { errorFecha?.let { Text(it) } },
+                    supportingText = errorFecha?.let { { Text(it) } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -158,7 +159,7 @@ fun CrearAvisoScreen(
                 },
                 label = { Text("Descripción del comunicado *") },
                 isError = errorDescripcion != null,
-                supportingText = { errorDescripcion?.let { Text(it) } },
+                supportingText = errorDescripcion?.let { { Text(it) } },
                 minLines = 4,
                 maxLines = 6,
                 modifier = Modifier.fillMaxWidth()
