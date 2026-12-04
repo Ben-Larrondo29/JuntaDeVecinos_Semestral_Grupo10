@@ -10,5 +10,6 @@ data class Vecino(
     val nombre: String = "",
     val rut: String = "",
     val direccion: String = "",
-    val correo: String = ""
+    val correo: String = "",
+    val contrasena: String = "1234"
 )

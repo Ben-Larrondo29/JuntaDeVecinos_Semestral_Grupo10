@@ -27,6 +27,18 @@ fun SolicitudArriendo(
     reservaViewModel: ReservaViewModel
 ) {
     val estado by reservaViewModel.estadoFormulario.collectAsState()
+    val reservasExistentes by reservaViewModel.todasLasReservas.collectAsState(initial = emptyList())
+
+    // Fechas que ya tienen una solicitud PENDIENTE o APROBADA (se bloquean en gris)
+    val fechasOcupadas = remember(reservasExistentes) {
+        reservasExistentes
+            .filter {
+                val est = it.estado.trim().uppercase()
+                est != "RECHAZADA" && est != "CANCELADA"
+            }
+            .map { it.fecha.trim() }
+            .toSet()
+    }
 
     var errorNombre by remember { mutableStateOf<String?>(null) }
     var errorRut by remember { mutableStateOf<String?>(null) }
@@ -37,8 +49,24 @@ fun SolicitudArriendo(
 
     var mostrarCalendario by remember { mutableStateOf(false) }
 
+    val selectableDatesDisponibles = remember(fechasOcupadas) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val esHoyOFuturo = Validaciones.soloDiasPresentesOFuturos.isSelectableDate(utcTimeMillis)
+                if (!esHoyOFuturo) return false
+
+                val fechaTexto = Validaciones.millisAFechaTexto(utcTimeMillis).trim()
+                return !fechasOcupadas.contains(fechaTexto)
+            }
+
+            override fun isSelectableYear(year: Int): Boolean {
+                return Validaciones.soloDiasPresentesOFuturos.isSelectableYear(year)
+            }
+        }
+    }
+
     val datePickerState = rememberDatePickerState(
-        selectableDates = Validaciones.soloDiasPresentesOFuturos
+        selectableDates = selectableDatesDisponibles
     )
 
     fun validarYGuardar() {
@@ -58,6 +86,7 @@ fun SolicitudArriendo(
         errorFecha = when {
             estado.fecha.isBlank() -> "Selecciona una fecha en el calendario."
             !Validaciones.esFechaHoyOFutura(estado.fecha) -> "La fecha no puede ser anterior a hoy."
+            fechasOcupadas.contains(estado.fecha.trim()) -> "Este día ya tiene una solicitud de arriendo activa."
             else -> null
         }
 
@@ -145,7 +174,7 @@ fun SolicitudArriendo(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Campo de fecha con calendario (días anteriores a hoy bloqueados)
+            // Campo de fecha con calendario (días anteriores a hoy y días ya reservados bloqueados en gris)
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = estado.fecha,

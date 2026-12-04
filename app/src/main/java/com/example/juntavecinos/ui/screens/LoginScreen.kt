@@ -33,6 +33,7 @@ fun LoginScreen(
 
     var esModoAdmin by remember { mutableStateOf(false) }
     var rutVecino by remember { mutableStateOf("") }
+    var claveVecino by remember { mutableStateOf("") }
     var usuarioAdmin by remember { mutableStateOf("") }
     var claveAdmin by remember { mutableStateOf("") }
 
@@ -71,7 +72,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Selector de rol: Vecino / Administrador
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -135,6 +135,27 @@ fun LoginScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = claveVecino,
+                    onValueChange = {
+                        claveVecino = it
+                        loginViewModel.limpiarError()
+                    },
+                    label = { Text("Contraseña") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = MoradoPrincipal
+                        )
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
                 OutlinedTextField(
                     value = usuarioAdmin,
@@ -176,7 +197,6 @@ fun LoginScreen(
                 )
             }
 
-            // Mensaje de error si el RUT no está registrado o las credenciales fallan
             estadoLogin.errorMensaje?.let { mensaje ->
                 Spacer(modifier = Modifier.height(12.dp))
                 Card(
@@ -201,6 +221,7 @@ fun LoginScreen(
                     if (!esModoAdmin) {
                         loginViewModel.iniciarSesionVecino(
                             rut = rutVecino,
+                            clave = claveVecino,
                             alExito = alIniciarSesionExitoso
                         )
                     } else {
@@ -232,7 +253,7 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Solo pueden acceder los vecinos previamente inscritos en el padrón de la Población Zaror.",
+                        text = "Ingresa con tu RUT registrado en el padrón y tu contraseña (clave inicial por defecto: 1234).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MoradoOscuro,
                         modifier = Modifier.padding(12.dp)

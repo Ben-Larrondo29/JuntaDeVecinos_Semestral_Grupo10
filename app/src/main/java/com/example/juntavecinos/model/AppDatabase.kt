@@ -18,7 +18,7 @@ import com.example.juntavecinos.dao.VecinoDao
         Administrador::class,
         Aviso::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

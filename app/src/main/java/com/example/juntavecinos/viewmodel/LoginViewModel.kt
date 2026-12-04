@@ -39,7 +39,7 @@ class LoginViewModel(
 
     fun iniciarSesionVecino(
         rut: String,
-        nombre: String = "",
+        clave: String,
         alExito: () -> Unit
     ) {
         if (rut.isBlank()) {
@@ -56,38 +56,44 @@ class LoginViewModel(
             return
         }
 
+        if (clave.isBlank()) {
+            _estadoLogin.update {
+                it.copy(errorMensaje = "Ingresa tu contraseña para continuar.")
+            }
+            return
+        }
+
         viewModelScope.launch {
             val vecinoRegistrado = vecinoRepository.buscarVecinoEnSistema(rut)
 
-            if (vecinoRegistrado == null) {
-                _estadoLogin.update {
-                    it.copy(
-                        rolActivo = RolUsuario.NINGUNO,
-                        errorMensaje = "Acceso denegado: este RUT no se encuentra registrado en la Población Zaror."
-                    )
-                }
-            } else {
-                if (nombre.isNotBlank() &&
-                    !vecinoRegistrado.nombre.contains(nombre.trim(), ignoreCase = true)
-                ) {
+            when {
+                vecinoRegistrado == null -> {
                     _estadoLogin.update {
                         it.copy(
                             rolActivo = RolUsuario.NINGUNO,
-                            errorMensaje = "El nombre ingresado no coincide con el RUT registrado."
+                            errorMensaje = "Acceso denegado: este RUT no se encuentra registrado en la Población Zaror."
                         )
                     }
-                    return@launch
                 }
-
-                _estadoLogin.update {
-                    it.copy(
-                        rolActivo = RolUsuario.VECINO,
-                        nombreVecino = vecinoRegistrado.nombre,
-                        rutVecino = vecinoRegistrado.rut,
-                        errorMensaje = null
-                    )
+                vecinoRegistrado.contrasena != clave.trim() -> {
+                    _estadoLogin.update {
+                        it.copy(
+                            rolActivo = RolUsuario.NINGUNO,
+                            errorMensaje = "Contraseña incorrecta. Inténtalo nuevamente."
+                        )
+                    }
                 }
-                alExito()
+                else -> {
+                    _estadoLogin.update {
+                        it.copy(
+                            rolActivo = RolUsuario.VECINO,
+                            nombreVecino = vecinoRegistrado.nombre,
+                            rutVecino = vecinoRegistrado.rut,
+                            errorMensaje = null
+                        )
+                    }
+                    alExito()
+                }
             }
         }
     }
