@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.juntavecinos.repository.AdminRepository
 import com.example.juntavecinos.repository.VecinoRepository
+import com.example.juntavecinos.util.Validaciones
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +45,13 @@ class LoginViewModel(
         if (rut.isBlank()) {
             _estadoLogin.update {
                 it.copy(errorMensaje = "Ingresa tu RUT para continuar.")
+            }
+            return
+        }
+
+        if (!Validaciones.esRutValido(rut)) {
+            _estadoLogin.update {
+                it.copy(errorMensaje = "El RUT ingresado no es válido (revisa los números y el dígito verificador).")
             }
             return
         }

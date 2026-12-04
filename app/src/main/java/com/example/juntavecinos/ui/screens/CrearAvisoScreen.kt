@@ -3,35 +3,74 @@ package com.example.juntavecinos.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.example.juntavecinos.ui.theme.MoradoFondoSuave
 import com.example.juntavecinos.ui.theme.MoradoOscuro
 import com.example.juntavecinos.ui.theme.MoradoPrincipal
 import com.example.juntavecinos.ui.theme.TopBarColor
+import com.example.juntavecinos.util.Validaciones
 import com.example.juntavecinos.viewmodel.AvisoViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrearAvisoScreen(
     navController: NavController,
     avisoViewModel: AvisoViewModel
 ) {
     val estado by avisoViewModel.estadoFormulario.collectAsState()
-    val categorias = listOf("Reuniones", "Comunidad", "Seguridad")
+
+    var errorTitulo by remember { mutableStateOf<String?>(null) }
+    var errorFecha by remember { mutableStateOf<String?>(null) }
+    var errorDescripcion by remember { mutableStateOf<String?>(null) }
+
+    var mostrarCalendario by remember { mutableStateOf(false) }
+
+    val categorias = listOf("Comunidad", "Reunión", "Operativo", "Seguridad")
+
+    val datePickerState = rememberDatePickerState(
+        selectableDates = Validaciones.soloDiasPresentesOFuturos
+    )
+
+    fun validarYPublicar() {
+        errorTitulo = when {
+            estado.titulo.isBlank() -> "Ingresa un título para el aviso."
+            estado.titulo.trim().length < 5 -> "El título debe tener al menos 5 caracteres."
+            else -> null
+        }
+
+        errorFecha = when {
+            estado.fecha.isBlank() -> "Selecciona la fecha en el calendario."
+            !Validaciones.esFechaHoyOFutura(estado.fecha) -> "La fecha no puede ser anterior a hoy."
+            else -> null
+        }
+
+        errorDescripcion = when {
+            estado.descripcion.isBlank() -> "Ingresa el detalle del comunicado."
+            estado.descripcion.trim().length < 10 -> "La descripción debe tener al menos 10 caracteres."
+            else -> null
+        }
+
+        if (errorTitulo == null && errorFecha == null && errorDescripcion == null) {
+            avisoViewModel.guardarAviso {
+                navController.popBackStack()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopBarColor(
-                titulo = "Crear Aviso",
+                titulo = "Publicar Nuevo Aviso",
                 mostrarVolver = true,
                 alVolver = { navController.popBackStack() }
             )
@@ -45,37 +84,10 @@ fun CrearAvisoScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MoradoFondoSuave),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "Nuevo Comunicado Oficial",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MoradoOscuro
-                    )
-                    Text(
-                        text = "Se guardará en la base de datos y aparecerá en la vista de los vecinos.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MoradoOscuro
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = estado.titulo,
-                onValueChange = avisoViewModel::alCambiarTitulo,
-                label = { Text("Título del aviso *") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
             Text(
-                text = "Categoría",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                text = "Categoría del comunicado",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
                 color = MoradoOscuro
             )
 
@@ -83,33 +95,72 @@ fun CrearAvisoScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                categorias.forEach { cat ->
+                categorias.forEach { item ->
                     FilterChip(
-                        selected = estado.categoria == cat,
-                        onClick = { avisoViewModel.alCambiarCategoria(cat) },
-                        label = { Text(cat) },
+                        selected = estado.categoria == item,
+                        onClick = { avisoViewModel.alCambiarCategoria(item) },
+                        label = { Text(item) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MoradoPrincipal,
                             selectedLabelColor = Color.White
-                        ),
-                        modifier = Modifier.weight(1f)
+                        )
                     )
                 }
             }
 
             OutlinedTextField(
-                value = estado.fecha,
-                onValueChange = avisoViewModel::alCambiarFecha,
-                label = { Text("Fecha / Horario (ej: 15/11/2026) *") },
+                value = estado.titulo,
+                onValueChange = {
+                    avisoViewModel.alCambiarTitulo(it)
+                    errorTitulo = null
+                },
+                label = { Text("Título del aviso *") },
+                isError = errorTitulo != null,
+                supportingText = { errorTitulo?.let { Text(it) } },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // Campo de fecha con calendario (días anteriores a hoy bloqueados)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = estado.fecha,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Fecha del evento o vigencia *") },
+                    placeholder = { Text("Toca para seleccionar fecha") },
+                    trailingIcon = {
+                        IconButton(onClick = { mostrarCalendario = true }) {
+                            Icon(
+                                imageVector = Icons.Default.DateRange,
+                                contentDescription = "Seleccionar fecha",
+                                tint = MoradoPrincipal
+                            )
+                        }
+                    },
+                    isError = errorFecha != null,
+                    supportingText = { errorFecha?.let { Text(it) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable { mostrarCalendario = true }
+                )
+            }
+
             OutlinedTextField(
                 value = estado.descripcion,
-                onValueChange = avisoViewModel::alCambiarDescripcion,
-                label = { Text("Detalle del comunicado *") },
+                onValueChange = {
+                    avisoViewModel.alCambiarDescripcion(it)
+                    errorDescripcion = null
+                },
+                label = { Text("Descripción del comunicado *") },
+                isError = errorDescripcion != null,
+                supportingText = { errorDescripcion?.let { Text(it) } },
                 minLines = 4,
+                maxLines = 6,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -127,9 +178,8 @@ fun CrearAvisoScreen(
                     colors = CheckboxDefaults.colors(checkedColor = MoradoPrincipal)
                 )
                 Text(
-                    text = "Destacar como aviso importante",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MoradoOscuro
+                    text = "Marcar como aviso importante / urgente",
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
 
@@ -144,16 +194,45 @@ fun CrearAvisoScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
-                onClick = {
-                    avisoViewModel.guardarAviso {
-                        navController.popBackStack()
-                    }
-                },
+                onClick = { validarYPublicar() },
+                colors = ButtonDefaults.buttonColors(containerColor = MoradoPrincipal),
+                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text("Publicar Aviso")
+                Text(
+                    text = "Publicar Aviso",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+
+        if (mostrarCalendario) {
+            DatePickerDialog(
+                onDismissRequest = { mostrarCalendario = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                avisoViewModel.alCambiarFecha(Validaciones.millisAFechaTexto(millis))
+                                errorFecha = null
+                            }
+                            mostrarCalendario = false
+                        }
+                    ) {
+                        Text("Aceptar", color = MoradoPrincipal, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { mostrarCalendario = false }) {
+                        Text("Cancelar", color = Color.DarkGray)
+                    }
+                }
+            ) {
+                DatePicker(state = datePickerState)
             }
         }
     }
