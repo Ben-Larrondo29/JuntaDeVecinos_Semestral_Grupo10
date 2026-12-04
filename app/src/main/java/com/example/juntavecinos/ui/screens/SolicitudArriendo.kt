@@ -4,26 +4,96 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.juntavecinos.ui.theme.MoradoOscuro
 import com.example.juntavecinos.ui.theme.MoradoPrincipal
 import com.example.juntavecinos.ui.theme.TopBarColor
+import com.example.juntavecinos.util.Validaciones
 import com.example.juntavecinos.viewmodel.ReservaViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SolicitudArriendo(
     navController: NavController,
     reservaViewModel: ReservaViewModel
 ) {
     val estado by reservaViewModel.estadoFormulario.collectAsState()
+
+    var errorNombre by remember { mutableStateOf<String?>(null) }
+    var errorRut by remember { mutableStateOf<String?>(null) }
+    var errorFecha by remember { mutableStateOf<String?>(null) }
+    var errorHoras by remember { mutableStateOf<String?>(null) }
+    var errorMotivo by remember { mutableStateOf<String?>(null) }
+    var errorReglamento by remember { mutableStateOf<String?>(null) }
+
+    var mostrarCalendario by remember { mutableStateOf(false) }
+
+    val datePickerState = rememberDatePickerState(
+        selectableDates = Validaciones.soloDiasPresentesOFuturos
+    )
+
+    fun validarYGuardar() {
+        errorNombre = when {
+            estado.nombreVecino.isBlank() -> "Ingresa el nombre del vecino/a."
+            estado.nombreVecino.trim().length < 3 -> "El nombre debe tener al menos 3 caracteres."
+            estado.nombreVecino.any { it.isDigit() } -> "El nombre no puede contener números."
+            else -> null
+        }
+
+        errorRut = when {
+            estado.rutVecino.isBlank() -> "Ingresa el RUT del solicitante."
+            !Validaciones.esRutValido(estado.rutVecino) -> "El RUT ingresado no es válido (revisa el dígito verificador)."
+            else -> null
+        }
+
+        errorFecha = when {
+            estado.fecha.isBlank() -> "Selecciona una fecha en el calendario."
+            !Validaciones.esFechaHoyOFutura(estado.fecha) -> "La fecha no puede ser anterior a hoy."
+            else -> null
+        }
+
+        errorHoras = when {
+            estado.horaInicio.isBlank() || estado.horaFin.isBlank() -> "Completa la hora de inicio y término."
+            else -> null
+        }
+
+        errorMotivo = when {
+            estado.motivo.isBlank() -> "Indica el motivo del evento."
+            estado.motivo.trim().length < 10 -> "Describe un poco más el motivo (mínimo 10 caracteres)."
+            else -> null
+        }
+
+        errorReglamento = if (!estado.aceptaReglamento) {
+            "Debes aceptar el reglamento de uso de la sede."
+        } else {
+            null
+        }
+
+        val formularioValido = listOf(
+            errorNombre,
+            errorRut,
+            errorFecha,
+            errorHoras,
+            errorMotivo,
+            errorReglamento
+        ).all { it == null }
+
+        if (formularioValido) {
+            reservaViewModel.alCambiarRut(Validaciones.formatearRut(estado.rutVecino))
+            reservaViewModel.guardarReserva {
+                navController.popBackStack()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -51,73 +121,142 @@ fun SolicitudArriendo(
 
             OutlinedTextField(
                 value = estado.nombreVecino,
-                onValueChange = reservaViewModel::alCambiarNombre,
+                onValueChange = {
+                    reservaViewModel.alCambiarNombre(it)
+                    errorNombre = null
+                },
                 label = { Text("Nombre del Vecino/a *") },
+                isError = errorNombre != null,
+                supportingText = { errorNombre?.let { Text(it) } },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(
                 value = estado.rutVecino,
-                onValueChange = reservaViewModel::alCambiarRut,
-                label = { Text("RUT") },
+                onValueChange = {
+                    reservaViewModel.alCambiarRut(it)
+                    errorRut = null
+                },
+                label = { Text("RUT *") },
+                isError = errorRut != null,
+                supportingText = { errorRut?.let { Text(it) } },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
-                value = estado.fecha,
-                onValueChange = reservaViewModel::alCambiarFecha,
-                label = { Text("Fecha (DD/MM/AAAA) *") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            // Campo de fecha con calendario (días anteriores a hoy bloqueados)
+            Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
-                    value = estado.horaInicio,
-                    onValueChange = reservaViewModel::alCambiarHoraInicio,
-                    label = { Text("Hora Inicio") },
+                    value = estado.fecha,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Fecha (DD/MM/AAAA) *") },
+                    placeholder = { Text("Toca para seleccionar en el calendario") },
+                    trailingIcon = {
+                        IconButton(onClick = { mostrarCalendario = true }) {
+                            Icon(
+                                imageVector = Icons.Default.DateRange,
+                                contentDescription = "Seleccionar fecha",
+                                tint = MoradoPrincipal
+                            )
+                        }
+                    },
+                    isError = errorFecha != null,
+                    supportingText = { errorFecha?.let { Text(it) } },
                     singleLine = true,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clickable { mostrarCalendario = true }
+                )
+            }
 
-                OutlinedTextField(
-                    value = estado.horaFin,
-                    onValueChange = reservaViewModel::alCambiarHoraFin,
-                    label = { Text("Hora Fin") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = estado.horaInicio,
+                        onValueChange = {
+                            reservaViewModel.alCambiarHoraInicio(it)
+                            errorHoras = null
+                        },
+                        label = { Text("Hora Inicio *") },
+                        isError = errorHoras != null,
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = estado.horaFin,
+                        onValueChange = {
+                            reservaViewModel.alCambiarHoraFin(it)
+                            errorHoras = null
+                        },
+                        label = { Text("Hora Fin *") },
+                        isError = errorHoras != null,
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                errorHoras?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                    )
+                }
             }
 
             OutlinedTextField(
                 value = estado.motivo,
-                onValueChange = reservaViewModel::alCambiarMotivo,
-                label = { Text("Motivo del evento") },
+                onValueChange = {
+                    reservaViewModel.alCambiarMotivo(it)
+                    errorMotivo = null
+                },
+                label = { Text("Motivo del evento *") },
+                isError = errorMotivo != null,
+                supportingText = { errorMotivo?.let { Text(it) } },
+                minLines = 2,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        reservaViewModel.alCambiarAceptaReglamento(!estado.aceptaReglamento)
-                    }
-            ) {
-                Checkbox(
-                    checked = estado.aceptaReglamento,
-                    onCheckedChange = reservaViewModel::alCambiarAceptaReglamento,
-                    colors = CheckboxDefaults.colors(checkedColor = MoradoPrincipal)
-                )
-                Text(
-                    text = "Acepto el reglamento de uso de la sede vecinal *",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            reservaViewModel.alCambiarAceptaReglamento(!estado.aceptaReglamento)
+                            errorReglamento = null
+                        }
+                ) {
+                    Checkbox(
+                        checked = estado.aceptaReglamento,
+                        onCheckedChange = {
+                            reservaViewModel.alCambiarAceptaReglamento(it)
+                            errorReglamento = null
+                        },
+                        colors = CheckboxDefaults.colors(checkedColor = MoradoPrincipal)
+                    )
+                    Text(
+                        text = "Acepto el reglamento de uso de la sede vecinal *",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                errorReglamento?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 16.dp)
+                    )
+                }
             }
 
             estado.errorMensaje?.let {
@@ -131,16 +270,39 @@ fun SolicitudArriendo(
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
-                onClick = {
-                    reservaViewModel.guardarReserva {
-                        navController.popBackStack()
-                    }
-                },
+                onClick = { validarYGuardar() },
+                colors = ButtonDefaults.buttonColors(containerColor = MoradoPrincipal),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
                 Text("Enviar Solicitud")
+            }
+        }
+
+        if (mostrarCalendario) {
+            DatePickerDialog(
+                onDismissRequest = { mostrarCalendario = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                reservaViewModel.alCambiarFecha(Validaciones.millisAFechaTexto(millis))
+                                errorFecha = null
+                            }
+                            mostrarCalendario = false
+                        }
+                    ) {
+                        Text("Aceptar", color = MoradoPrincipal, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { mostrarCalendario = false }) {
+                        Text("Cancelar", color = Color.DarkGray)
+                    }
+                }
+            ) {
+                DatePicker(state = datePickerState)
             }
         }
     }
