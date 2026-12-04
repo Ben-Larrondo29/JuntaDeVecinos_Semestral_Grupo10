@@ -28,6 +28,16 @@ class ReservaViewModel(private val repository: ReservaRepository) : ViewModel() 
 
     val todasLasReservas = repository.todasLasReservas
 
+    init {
+        refrescarReservas()
+    }
+
+    fun refrescarReservas() {
+        viewModelScope.launch {
+            repository.sincronizarDesdeBackend()
+        }
+    }
+
     fun alCambiarNombre(valor: String) { _estadoFormulario.update { it.copy(nombreVecino = valor) } }
     fun alCambiarRut(valor: String) { _estadoFormulario.update { it.copy(rutVecino = valor) } }
     fun alCambiarFecha(valor: String) { _estadoFormulario.update { it.copy(fecha = valor) } }
@@ -63,6 +73,12 @@ class ReservaViewModel(private val repository: ReservaRepository) : ViewModel() 
     fun cambiarEstadoReserva(reserva: Reserva, nuevoEstado: String) {
         viewModelScope.launch {
             repository.actualizarReserva(reserva.copy(estado = nuevoEstado))
+        }
+    }
+
+    fun eliminarReserva(reserva: Reserva) {
+        viewModelScope.launch {
+            repository.eliminarReserva(reserva)
         }
     }
 }

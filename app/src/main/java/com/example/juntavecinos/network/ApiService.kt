@@ -3,6 +3,17 @@ package com.example.juntavecinos.network
 import retrofit2.Response
 import retrofit2.http.*
 
+data class ReservaApi(
+    val id: Int? = null,
+    val nombreVecino: String,
+    val rutVecino: String,
+    val fecha: String,
+    val horaInicio: String,
+    val horaFin: String,
+    val motivo: String,
+    val estado: String = "PENDIENTE"
+)
+
 interface ApiService {
 
     // Vecinos
@@ -30,4 +41,20 @@ interface ApiService {
 
     @POST("administradores/login")
     suspend fun loginAdmin(@Body credenciales: LoginRequestApi): Response<AdminApi>
+
+    // Reservas
+    @GET("reservas")
+    suspend fun listarReservas(): Response<List<ReservaApi>>
+
+    @POST("reservas")
+    suspend fun crearReserva(@Body reserva: ReservaApi): Response<ReservaApi>
+
+    @PUT("reservas/{id}/estado")
+    suspend fun cambiarEstadoReserva(
+        @Path("id") id: Int,
+        @Body body: Map<String, String>
+    ): Response<ReservaApi>
+
+    @DELETE("reservas/{id}")
+    suspend fun eliminarReserva(@Path("id") id: Int): Response<Unit>
 }
