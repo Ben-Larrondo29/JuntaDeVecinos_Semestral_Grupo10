@@ -2,6 +2,8 @@ package com.example.juntavecinos.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.juntavecinos.network.LoginRequestApi
+import com.example.juntavecinos.network.RetrofitClient
 import com.example.juntavecinos.repository.AdminRepository
 import com.example.juntavecinos.repository.VecinoRepository
 import com.example.juntavecinos.util.Validaciones
@@ -43,9 +45,7 @@ class LoginViewModel(
         alExito: () -> Unit
     ) {
         if (rut.isBlank()) {
-            _estadoLogin.update {
-                it.copy(errorMensaje = "Ingresa tu RUT para continuar.")
-            }
+            _estadoLogin.update { it.copy(errorMensaje = "Ingresa tu RUT para continuar.") }
             return
         }
 
@@ -57,33 +57,55 @@ class LoginViewModel(
         }
 
         if (clave.isBlank()) {
-            _estadoLogin.update {
-                it.copy(errorMensaje = "Ingresa tu contraseña para continuar.")
-            }
+            _estadoLogin.update { it.copy(errorMensaje = "Ingresa tu contraseña para continuar.") }
             return
         }
 
         viewModelScope.launch {
-            val vecinoRegistrado = vecinoRepository.buscarVecinoEnSistema(rut)
+            try {
+                // 1. Intentamos buscar al vecino en el backend Spring Boot
+                val response = RetrofitClient.api.buscarVecino(rut.trim())
 
-            when {
-                vecinoRegistrado == null -> {
+                if (response.isSuccessful && response.body() != null) {
+                    val vecinoApi = response.body()!!
+                    // Por ahora validamos clave por defecto "1234" (o contra Room si existe local)
+                    val vecinoLocal = vecinoRepository.buscarVecinoEnSistema(rut)
+                    val claveEsperada = vecinoLocal?.contrasena ?: "1234"
+
+                    if (clave.trim() == claveEsperada) {
+                        _estadoLogin.update {
+                            it.copy(
+                                rolActivo = RolUsuario.VECINO,
+                                nombreVecino = vecinoApi.nombre,
+                                rutVecino = vecinoApi.rut,
+                                errorMensaje = null
+                            )
+                        }
+                        alExito()
+                    } else {
+                        _estadoLogin.update {
+                            it.copy(
+                                rolActivo = RolUsuario.NINGUNO,
+                                errorMensaje = "Contraseña incorrecta. Inténtalo nuevamente."
+                            )
+                        }
+                    }
+                } else if (response.code() == 404) {
                     _estadoLogin.update {
                         it.copy(
                             rolActivo = RolUsuario.NINGUNO,
                             errorMensaje = "Acceso denegado: este RUT no se encuentra registrado en la Población Zaror."
                         )
                     }
-                }
-                vecinoRegistrado.contrasena != clave.trim() -> {
+                } else {
                     _estadoLogin.update {
-                        it.copy(
-                            rolActivo = RolUsuario.NINGUNO,
-                            errorMensaje = "Contraseña incorrecta. Inténtalo nuevamente."
-                        )
+                        it.copy(errorMensaje = "Error del servidor (${response.code()}).")
                     }
                 }
-                else -> {
+            } catch (e: Exception) {
+                // Si el backend está apagado, intentamos con Room local
+                val vecinoRegistrado = vecinoRepository.buscarVecinoEnSistema(rut)
+                if (vecinoRegistrado != null && vecinoRegistrado.contrasena == clave.trim()) {
                     _estadoLogin.update {
                         it.copy(
                             rolActivo = RolUsuario.VECINO,
@@ -93,6 +115,10 @@ class LoginViewModel(
                         )
                     }
                     alExito()
+                } else {
+                    _estadoLogin.update {
+                        it.copy(errorMensaje = "Sin conexión con el servidor. Verifica que Spring Boot esté encendido.")
+                    }
                 }
             }
         }
@@ -111,21 +137,31 @@ class LoginViewModel(
         }
 
         viewModelScope.launch {
-            val esValido = usuario.trim() == "admin" && clave.trim() == "1234"
+            try {
+                // Conectamos directo al POST /api/administradores/login de Spring Boot
+                val response = RetrofitClient.api.loginAdmin(
+                    LoginRequestApi(usuario = usuario.trim(), clave = clave.trim())
+                )
 
-            if (esValido) {
-                _estadoLogin.update {
-                    it.copy(
-                        rolActivo = RolUsuario.ADMINISTRADOR,
-                        nombreVecino = "Directiva",
-                        rutVecino = "",
-                        errorMensaje = null
-                    )
+                if (response.isSuccessful && response.body() != null) {
+                    val admin = response.body()!!
+                    _estadoLogin.update {
+                        it.copy(
+                            rolActivo = RolUsuario.ADMINISTRADOR,
+                            nombreVecino = admin.nombreCompleto,
+                            rutVecino = "",
+                            errorMensaje = null
+                        )
+                    }
+                    alExito()
+                } else {
+                    _estadoLogin.update {
+                        it.copy(errorMensaje = "Credenciales de administrador incorrectas.")
+                    }
                 }
-                alExito()
-            } else {
+            } catch (e: Exception) {
                 _estadoLogin.update {
-                    it.copy(errorMensaje = "Credenciales de administrador incorrectas.")
+                    it.copy(errorMensaje = "No se pudo conectar con el servidor (${e.localizedMessage}).")
                 }
             }
         }
